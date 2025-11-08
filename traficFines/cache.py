@@ -77,7 +77,7 @@ class Cache:
     método que recupera los datos almacenados en la caché, con el nombre `name`. Si no hay ningún dato asociado deberá lanzar la excepción `CacheError`.
     """
     def load(self, name: str) -> str:
-        if not self.exists(name, True):
+        if not self.exists(name): # , True
             raise CacheError(f"El archivo '{name}' no existe en la cache.")
         try:
             file_path = self.__cache_dir / name
@@ -154,8 +154,17 @@ class CacheUrl(Cache):
         return super().exists(filename)
 
     def load(self, url: str, **kwargs) -> str:
-        filename = self._hash_url(url, **kwargs)
-        return super().load(filename)
+        name = self._hash_url(url, **kwargs)
+        # return super().load(filename)
+        # redefinir metodo load() para pasar , True a exists() y que no vuelva a hashear la cadena
+        if not self.exists(name, True):
+            raise CacheError(f"El archivo '{name}' no existe en la cache.")
+        try:
+            file_path = Path(self.cache_dir) / name
+            with open(file_path, "r", encoding="utf-8") as f:
+                return f.read()
+        except Exception as e:
+            raise CacheError(f"No se pudo leer '{name}' error: {e}")
 
     def how_old(self, url: str, **kwargs) -> float:
         filename = self._hash_url(url, **kwargs)
