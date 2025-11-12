@@ -18,15 +18,9 @@ def get_url(year: int, month: int) -> str:
     """
     Devuelve la URL del fichero CSV con los datos de multas del mes y año indicados.
 
-    Args:
-        year (int): Año (ej. 2024)
-        month (int): Mes (1-12)
-
-    Returns:
-        str: URL del fichero CSV correspondiente.
-
-    Raises:
-        MadridError: Si no se encuentra el enlace para el mes/año solicitado.
+    :param year: Año (ej. 2024)
+    :param month: Mes (1-12)
+    :return: URL del fichero CSV correspondiente.
     """
     # Validar mes
     if month < 1 or month > 12:
@@ -86,6 +80,7 @@ class MadridFines():
     def loaded(self) -> list[tuple[int, int]]:
         return self.__loaded
 
+
     @staticmethod
     def load(year: int, month: int, cacheurl) -> pd.DataFrame:
         """
@@ -98,8 +93,6 @@ class MadridFines():
         :param cacheurl: objeto clase cacheurl
         :return: dataframe para acceder datos de multas por year y month
         """
-        # 78! control year lanzar un error si no es lo esperado
-
         if month < 1 or month > 12:
             raise MadridError(f"month value expected between 1 and 12")
 
@@ -152,7 +145,7 @@ class MadridFines():
         # df_clean[columnas_numerico] = df_clean[columnas_numerico].apply(lambda x: pd.to_numeric(x, errors='coerce'))
 
         if 'FECHA' in df_clean.columns:
-            df.drop(columns=['FECHA'], inplace=True)
+            df_clean.drop(columns=['FECHA'], inplace=True)
 
         serie_fechas = pd.to_datetime(
             '1-' + df_clean['MES'].astype(str) + '-' + df_clean['ANIO'].astype(str) + ' ' + df_clean['HORA'].astype(str),
@@ -203,14 +196,14 @@ class MadridFines():
             raise MadridError(f"error al añadir datos de ({year},{month}): {e}")
 
 
-    def fines_hour(self, fig_name: str) -> None:
+    def fines_hour(self, fig_name: str) -> plt.Figure:
         """
         metodo que, siguiendo el planteamiento de la consulta C1,
         genera un gráfico de líneas que muestra la evolución del número de multas a lo largo
          de las horas del día. Si hay varios meses cargados, dibuja una línea por cada mes.
 
         :param fig_name:
-        :return: None muestra el grafico
+        :return: figure con el gráfico
         """
 
         df_hora = (
@@ -222,27 +215,27 @@ class MadridFines():
             .sort_values(by=['ANIO', 'MES', 'HORA'])
         )
 
-        plt.figure(figsize=(10, 5))
+        fig, ax = plt.subplots(figsize=(10, 5))
 
+        # línea por cada mes
         for (anio, mes), grupo in df_hora.groupby(["ANIO", "MES"]):
-            plt.plot(
+            ax.plot(
                 grupo["HORA"],
                 grupo["NUM_MULTAS"],
                 marker="o",
                 label=f"{mes:02d}/{anio}"
             )
 
-        plt.legend(
-            title="Mes/Año",
-            loc="upper left",
-            frameon=True
-        )
+        # Solo añadimos la leyenda si hay líneas
+        if ax.get_lines():
+            ax.legend(title="Mes/Año", loc="upper left", frameon=True)
 
-        plt.title(fig_name)
-        plt.xlabel('Hora')
-        plt.ylabel('Número de sanciones')
-        plt.grid(True)
-        plt.show()
+        ax.set_title(fig_name)
+        ax.set_xlabel('Hora')
+        ax.set_ylabel('Número de sanciones')
+        ax.grid(True)
+
+        return fig
 
     def fines_calification(self) -> pd.DataFrame:
         """
