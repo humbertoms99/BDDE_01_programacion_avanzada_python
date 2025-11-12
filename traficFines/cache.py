@@ -9,7 +9,6 @@ import requests
 Se encargará de guardar y recuperar datos en disco, de forma que estén disponibles incluso después de cerrar el programa.
 """
 class Cache:
-    #78! igual intentar cambiarlo a la path donde se encuentre el proyecto
     # para uno real si que puede ser mas interesante Path.home()
     CACHE_DIR = Path.home() / ".my_cache"
 
@@ -22,19 +21,15 @@ class Cache:
         self.__app_name = app_name
         self.__obsolescence = obsolescence
 
-        #78! lazar excepción si cache dir no contiene app_name
-        #78! Duda: cache_dir es una carpeta custom? o debe ser la misma ruta que CACHE_DIR / app_name
         # base_dir = base_dir or self.CACHE_DIR
         if cache_dir:
-            # custom_path = Path(cache_dir)
-            # if app_name not in custom_path.parts:
             if app_name not in cache_dir:
                 raise CacheError("cache_dir debe contener app_name")
             self.__cache_dir = cache_dir
         else:
             self.__cache_dir = self.CACHE_DIR / app_name
-        # self.__cache_dir = self.CACHE_DIR / app_name
-        # 78! revisar siguiente linea para crear directamente la carpeta
+        # revisar siguiente linea para crear directamente la carpeta
+        # igual alguna función para que cuando se borre el objeto borre la carpeta
         # self._cache_dir.mkdir(parents=True, exist_ok=True)
 
     @property
@@ -49,10 +44,14 @@ class Cache:
     def obsolescence(self):
         return self.__obsolescence
 
-    """
-    método que almacena en `cache_dir` los datos en `data` con el nombre `name`.
-    """
     def set(self, name: str, data: str) -> None:
+        """
+        método que almacena en `cache_dir` los datos en `data` con el nombre `name`.
+
+        :param name: nombre carpeta cache
+        :param data: contenido a cachear
+        :return: None
+        """
         try:
             # Crear el directorio si no existe
             self.__cache_dir.mkdir(parents=True, exist_ok=True)
@@ -66,17 +65,23 @@ class Cache:
         except Exception as e:
             raise CacheError(f"No se pudo guardar '{name}', error: {e}")
 
-    """
-    Comprueba si ya existe un fichero con el nombre name en la caché `cache_dir`.
-    """
     def exists(self, name: str) -> bool:
+        """
+        Comprueba si ya existe un fichero con el nombre name en la caché `cache_dir`.
+
+        :param name: name carpeta a buscar en cache
+        :return: bool if exists
+        """
         print(f"DEBUG: exist hijo check if exist en {self.__cache_dir}, path completo: {self.cache_dir}\\{name} y devuelve: {(self.__cache_dir / name).exists()}")
         return (self.__cache_dir / name).exists()
 
-    """
-    método que recupera los datos almacenados en la caché, con el nombre `name`. Si no hay ningún dato asociado deberá lanzar la excepción `CacheError`.
-    """
     def load(self, name: str) -> str:
+        """
+        método que recupera los datos almacenados en la caché, con el nombre `name`. Si no hay ningún dato asociado deberá lanzar la excepción `CacheError`.
+
+        :param name: name carpeta a buscar en cache
+        :return: str con el contenido del archivo encontrado
+        """
         if not self.exists(name): # , True
             raise CacheError(f"El archivo '{name}' no existe en la cache.")
         try:
@@ -86,21 +91,30 @@ class Cache:
         except Exception as e:
             raise CacheError(f"No se pudo leer '{name}' error: {e}")
 
-    """
-     método que nos dirá la edad en milisegundos del fichero almacenado en la caché con el nombre indicado. Esto sirve para comprobar si el fichero está caducado según el valor de `obsolescence`.
-     """
+
     def how_old(self, name: str) -> float:
-        file_path = self.__cache_dir / name
+        """
+        método que nos dirá la edad en milisegundos del fichero almacenado en la caché con el nombre indicado.
+        Esto sirve para comprobar si el fichero está caducado según el valor de `obsolescence`.
+
+        :param name: name carpeta a buscar en cache
+        :return: float con el tiempo de antiguedad del archivo
+        """
+        file_path = Path(self.__cache_dir) / name
         if not file_path.exists():
             raise CacheError(f"El archivo '{name}' no existe en la cache.")
         time_modification = file_path.stat().st_mtime
         time_ms = (time.time() - time_modification) * 1000
         return time_ms
 
-    """
-    método que borra de la caché el fichero  con nombre `nane`. Si  no existe, no se lanza ninguna excepción.
-    """
+
     def delete(self, name: str) -> None:
+        """
+        método que borra de la caché el fichero  con nombre `nane`. Si  no existe, no se lanza ninguna excepción.
+
+        :param name: name carpeta a buscar en cache
+        :return: None
+        """
         file_path = self.__cache_dir / name
         if file_path.exists():
             try:
@@ -112,10 +126,12 @@ class Cache:
             except Exception as e:
                 raise CacheError(f"No se pudo eliminar '{name}, error: {e}")
 
-    """
-    método que borra todos los elementos de la caché.
-    """
     def clear(self) -> None:
+        """
+        método que borra todos los elementos de la caché.
+
+        :return: None
+        """
         try:
             # Itera sobre todas las carpetas en el directorio base
             for folder in self.CACHE_DIR.iterdir():
@@ -138,13 +154,26 @@ class CacheUrl(Cache):
     def _hash_url(self, url: str, **kwargs) -> str:
         """
         Genera un hash md5 de la URL + parámetros opcionales para usar como nombre de fichero.
+
+        :param url: url a hashear
+        :param kwargs: parámetros url
+        :return: str con la url hasheada
         """
         items = sorted(kwargs.items())
         hash_input = url + str(items)
         return hashlib.md5(hash_input.encode('utf-8')).hexdigest()
 
-    def exists(self, url: str, hashed: bool = False, **kwargs) -> bool:
 
+
+    def exists(self, url: str, hashed: bool = False, **kwargs) -> bool:
+        """
+        Comprueba si ya existe un fichero con el nombre name en la caché `cache_dir`.
+
+        :param url: url
+        :param hashed: la url llega cacheada
+        :param kwargs: parámetros url
+        :return: bool si existe o no
+        """
         print(f"DEBUG: CacheUrl exist() url after: {url}")
         if hashed:
             filename = url
@@ -154,6 +183,14 @@ class CacheUrl(Cache):
         return super().exists(filename)
 
     def load(self, url: str, **kwargs) -> str:
+        """
+        método que recupera los datos almacenados en la caché, con el nombre `name`. Si no hay ningún dato asociado deberá lanzar la excepción `CacheError`.
+
+        :param url: url
+        :param kwargs: parámetros url
+        :return:  str con el contenido del archivo encontrado
+        """
+
         name = self._hash_url(url, **kwargs)
         # return super().load(filename)
         # redefinir metodo load() para pasar , True a exists() y que no vuelva a hashear la cadena
@@ -167,20 +204,38 @@ class CacheUrl(Cache):
             raise CacheError(f"No se pudo leer '{name}' error: {e}")
 
     def how_old(self, url: str, **kwargs) -> float:
+        """
+        método que nos dirá la edad en milisegundos del fichero almacenado en la caché con el nombre indicado.
+        Esto sirve para comprobar si el fichero está caducado según el valor de `obsolescence`.
+
+        :param url: url
+        :param kwargs: parámetros url
+        :return: float con el tiempo de antiguedad del archivo
+        """
         filename = self._hash_url(url, **kwargs)
         return super().how_old(filename)
 
     def delete(self, url: str, **kwargs) -> None:
+        """
+        método que borra de la caché el fichero  con nombre `nane`. Si  no existe, no se lanza ninguna excepción.
+
+        :param url: url
+        :param kwargs: parámetros url
+        :return: None
+        """
         filename = self._hash_url(url, **kwargs)
         super().delete(filename)
 
-    """
-    Este método va a realizar un `get`  a la url indicada. 
-    Este método consultará si tiene ya un objeto asociado a esta petición, 
-    si no lo tiene realizará la petición correspondiente, guardará el resultado en la caché. 
-    Devolverá el objeto correspondiente.
-    """
     def get(self, url: str) -> str:
+        """
+        Este método va a realizar un `get`  a la url indicada.
+        Este método consultará si tiene ya un objeto asociado a esta petición,
+        si no lo tiene realizará la petición correspondiente, guardará el resultado en la caché.
+        Devolverá el objeto correspondiente.
+
+        :param url: url
+        :return: str con el contenido del archivo encontrado
+        """
         filename = self._hash_url(url)
 
         print(f"DEBUG 1 {url}")
