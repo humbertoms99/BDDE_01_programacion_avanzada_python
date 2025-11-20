@@ -13,13 +13,17 @@ Nota: la clase cache genera la carpeta **`Path.home() / .my_cache`** con los arc
 
 ## ▶️ Ejecutar los tests con cobertura
 
+```
 pip install pytest
 pip install pytest-cov 
+```
 
 Para ejecutar todos los tests junto con el reporte de cobertura:
 
+```
 pytest -v
 pytest --cov=traficFines --cov-report=term-missing
+```
 
 El parámetro **`--cov-report=term-missing`** muestra en la terminal **qué líneas del código no están siendo cubiertas**, haciendo más fácil detectar qué partes necesitan tests adicionales.
 
@@ -31,3 +35,43 @@ La clase `cache` requiere un atributo adicional **cache_dir** que crea una ruta 
 Esta ruta debe contener el otro atributo del constructor **app_name** que es el nombre de la carpeta final.
 
 ---
+
+## 📦 Generar archivo `.whl`
+
+Para construir el archivo wheel del paquete, ejecuta el siguiente comando:
+
+```
+python -m build
+```
+
+## ⚡ Instalación y utilización del paquete
+
+1. Crear un entorno virtual limpio:
+
+```
+python -m venv venv_test
+.\venv_test\Scripts\activate
+```
+
+2. Instalar el wheel generado:
+
+```
+pip install .\dist\traficfines-0.0.1-py3-none-any.whl
+```
+
+3. Comprobar que se instaló correctamente:
+
+```
+pip list
+```
+
+4. Probar la importación y uso del paquete:
+
+```
+python
+```
+
+```
+import traficFines
+traficFines.madridFines.get_url(2024, 1)
+```
