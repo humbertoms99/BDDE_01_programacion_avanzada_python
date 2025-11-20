@@ -46,7 +46,6 @@ def test_get_url_no_existe_link_csv():
 
     assert "No se encontró la sección para 3025 Junio" in str(exc.value)
 
-#Cuidado! tarda tiempo en ejecutar
 def test_load_method():
     cache = CacheUrl(TEST_APP_NAME, 1)
     df = MadridFines.load(2024, 12, cache)
