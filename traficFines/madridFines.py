@@ -14,6 +14,12 @@ MADRID_FINES_URL = (
     "vgnextchannel=374512b9ace9f310VgnVCM100000171f5a0aRCRD"
 )
 
+MESES = {
+    1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril",
+    5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto",
+    9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
+}
+
 def get_url(year: int, month: int) -> str:
     """
     Devuelve la URL del fichero CSV con los datos de multas del mes y año indicados.
@@ -26,6 +32,8 @@ def get_url(year: int, month: int) -> str:
     if month < 1 or month > 12:
         raise MadridError(f"Mes inválido: {month}. Debe estar entre 1 y 12.")
 
+    mes_nombre = MESES[month]
+
     try:
         # Recuperar el HTML de la página
         response = requests.get(RAIZ + MADRID_FINES_URL)
@@ -37,34 +45,94 @@ def get_url(year: int, month: int) -> str:
     # Parsear HTML con BeautifulSoup
     soup = BeautifulSoup(html, "html.parser")
 
-    # Buscar todos los enlaces que apunten a ficheros CSV
-    enlaces = soup.find_all("a", href=True)
-    csv_links = [a["href"] for a in enlaces if a["href"].endswith(".csv")]
-    print(f"printar csv_links encontrados: {csv_links}")
+    selector_mes = f"{year} {mes_nombre}"
+    element_mes = soup.find("p", class_="info-title", string=lambda s: s and selector_mes in s)
 
-    # Buscar el enlace que contenga el año y mes
-    mes_str = f"{month:02d}"  # Formato 01, 02, ..., 12
-    for csv_redic in csv_links:
+    if element_mes is None:
+        raise MadridError(f"No se encontró la sección para {selector_mes}")
 
-        # la url principal redirige a "https://datos.madrid.es:443/egobfiles/MANUAL/210104/202412detalle.csv"
-        # donde si que podemos chequar la versión correcta
-        # url ejemplo podemos tener en csv_links "/egob/catalogo/210104-405-multas-circulacion-detalle.csv"
+    element_li = element_mes.find_parent("li", class_="asociada-item")
+    if element_li is None:
+        raise MadridError("Estructura inesperada: <li> padre no encontrado.")
 
-        url_tmp = RAIZ + csv_redic
+    element_detalle = element_li.find("p", class_="info-title", string=lambda s: s and "detalle" in s.lower())
+    if element_detalle is None:
+        raise MadridError(f"No se encontró la sub-sección 'Detalle' para {selector_mes}")
 
-        response = requests.get(url_tmp)
-        if response.status_code == 200:
-            url_real = response.url
-            print(response.url)
-            if f"{year}" in url_real and mes_str in url_real and 'detalle' in url_real:
-                # Devolver URL completa
-                if url_real.startswith("http"):
-                    return url_real
-                else:
-                    return RAIZ + url_real.lstrip("/")
+    li_detalle = element_detalle.find_parent("li", class_="asociada-item")
+    link = li_detalle.find("a", class_="asociada-link", href=True)
+
+    if link is None:
+        raise MadridError(f"No se encontró enlace CSV para {selector_mes}")
+
+    href = link["href"]
+
+    # Convertir a URL absoluta
+    if href.startswith("http"):
+        url_tmp = href
+    else:
+        url_tmp = RAIZ + href.lstrip("/")
+
+    # Seguir redirecciones para obtener la URL final
+    r2 = requests.get(url_tmp)
+    if r2.status_code == 200:
+        return r2.url
 
     # Si no se encontró
     raise MadridError(f"No se encontró fichero para {year}-{month:02d}.")
+
+# OLD - versión consultando por todos los all
+# def get_url(year: int, month: int) -> str:
+# """
+# Devuelve la URL del fichero CSV con los datos de multas del mes y año indicados.
+#
+# :param year: Año (ej. 2024)
+# :param month: Mes (1-12)
+# :return: URL del fichero CSV correspondiente.
+# """
+# # Validar mes
+# if month < 1 or month > 12:
+#     raise MadridError(f"Mes inválido: {month}. Debe estar entre 1 y 12.")
+#
+# try:
+#     # Recuperar el HTML de la página
+#     response = requests.get(RAIZ + MADRID_FINES_URL)
+#     response.raise_for_status()
+#     html = response.text
+# except requests.RequestException as e:
+#     raise MadridError(f"No se pudo acceder a la página: {e}")
+#
+# # Parsear HTML con BeautifulSoup
+# soup = BeautifulSoup(html, "html.parser")
+#
+# # Buscar todos los enlaces que apunten a ficheros CSV
+# enlaces = soup.find_all("a", href=True)
+# csv_links = [a["href"] for a in enlaces if a["href"].endswith(".csv")]
+# print(f"printar csv_links encontrados: {csv_links}")
+#
+# # Buscar el enlace que contenga el año y mes
+# mes_str = f"{month:02d}"  # Formato 01, 02, ..., 12
+# for csv_redic in csv_links:
+#
+#     # la url principal redirige a "https://datos.madrid.es:443/egobfiles/MANUAL/210104/202412detalle.csv"
+#     # donde si que podemos chequar la versión correcta
+#     # url ejemplo podemos tener en csv_links "/egob/catalogo/210104-405-multas-circulacion-detalle.csv"
+#
+#     url_tmp = RAIZ + csv_redic
+#
+#     response = requests.get(url_tmp)
+#     if response.status_code == 200:
+#         url_real = response.url
+#         print(response.url)
+#         if f"{year}" in url_real and mes_str in url_real and 'detalle' in url_real:
+#             # Devolver URL completa
+#             if url_real.startswith("http"):
+#                 return url_real
+#             else:
+#                 return RAIZ + url_real.lstrip("/")
+#
+# # Si no se encontró
+# raise MadridError(f"No se encontró fichero para {year}-{month:02d}.")
 
 class MadridFines():
     def __init__(self, app_name: str = "madrid_fines", obsolescence: int = 2):

@@ -9,7 +9,6 @@ import requests
 Se encargará de guardar y recuperar datos en disco, de forma que estén disponibles incluso después de cerrar el programa.
 """
 class Cache:
-    # para uno real si que puede ser mas interesante Path.home()
     CACHE_DIR = Path.home() / ".my_cache"
 
     """
@@ -134,9 +133,11 @@ class Cache:
         """
         try:
             # Itera sobre todas las carpetas en el directorio base
+            # OPCION 1:
             for folder in self.CACHE_DIR.iterdir():
                 if folder.is_dir():  # Solo carpetas
                     shutil.rmtree(folder)  # Borra la carpeta y todo su contenido
+            # OPCION 2:
             # for file in self.__cache_dir.glob("*"):
             #     file.unlink()
             #
