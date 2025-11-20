@@ -1,19 +1,24 @@
-import io
+import sys
+from pathlib import Path
+from unittest.mock import patch
 import pandas as pd
 import pytest
-from unittest.mock import patch
-
 import requests
 import matplotlib
 matplotlib.use("Agg")  # backend sin GUI para testing
 from matplotlib import pyplot as plt
 
-import traficFines
+# Añadir la ruta raíz del proyecto al sys.path
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
 from traficFines import MadridFines, MadridError, CacheUrl
 from traficFines.madridFines import get_url
 
-TEST_APP_NAME = "test_cache_app"
+TEST_APP_NAME = "test_madrid_fines_app"
 
+@pytest.fixture
+def mf():
+    return MadridFines(TEST_APP_NAME)
 
 def test_get_url_invalid_month():
     with pytest.raises(MadridError, match="Mes inválido"):
@@ -25,16 +30,26 @@ def test_get_url_success():
     url = get_url(2024, 1)
     assert "2024" in url and "01" in url and "detalle" in url
 
-
 def test_get_url_request_exception():
     with patch('traficFines.madridFines.requests.get', side_effect=requests.RequestException("Error de conexión")):
         with pytest.raises(MadridError, match="No se pudo acceder a la página"):
             get_url(2024, 5)
 
+def test_get_url_mes_invalido():
+    with pytest.raises(MadridError) as exc:
+        get_url(2024, 13)
+    assert "Mes inválido" in str(exc.value)
+
+def test_get_url_no_existe_link_csv():
+    with pytest.raises(MadridError) as exc:
+        get_url(3025, 6)
+
+    assert "No se encontró la sección para 3025 Junio" in str(exc.value)
+
 #Cuidado! tarda tiempo en ejecutar
 def test_load_method():
     cache = CacheUrl(TEST_APP_NAME, 1)
-    df = MadridFines.load(2024, 1, cache)
+    df = MadridFines.load(2024, 12, cache)
     assert isinstance(df, pd.DataFrame)
     assert df.shape[0] == 249801
 
@@ -45,7 +60,6 @@ def test_load_invalid_month():
 def test_load_invalid_cache():
     with pytest.raises(MadridError, match="cacheurl not type CacheUrl"):
         MadridFines.load(2024, 1, "not_cacheurl")
-
 
 def test_clean_dataframe():
     df = pd.DataFrame({
@@ -74,15 +88,13 @@ def test_clean_dataframe_fecha_exist():
     })
     df_clean = MadridFines.clean(df)
 
-def test_add_method():
-    mf = MadridFines(TEST_APP_NAME)
-
-    mf.add(2024, 1)
-    assert (2024, 1) in mf.loaded
+def test_add_method(mf):
+    mf.add(2024, 12)
+    assert (2024, 12) in mf.loaded
     assert len(mf.data) == 249801
 
     # Añadir el mismo mes no debe duplicar
-    mf.add(2024, 1)
+    mf.add(2024, 12)
     assert len(mf.data) == 249801
 
 # se va de tiempo - testea lineas 180-182
@@ -106,7 +118,7 @@ def test_add_raises_madriderror():
         assert "error al añadir datos de (2024,5)" in msg
         assert "fallo en la descarga" in msg
 
-def test_fines_hour_plot():
+def test_fines_hour_plot(mf):
     data = pd.DataFrame({
         "ANIO": [2024, 2024, 2024, 2024],
         "MES": [5, 5, 6, 6],
@@ -114,7 +126,6 @@ def test_fines_hour_plot():
         "NUM_MULTAS": [1, 2, 3, 4]
     })
 
-    mf = MadridFines(TEST_APP_NAME)
     mf._MadridFines__data = data  # asignamos directamente el DataFrame
 
     fig = mf.fines_hour("Multas por hora")
@@ -134,8 +145,7 @@ def test_fines_hour_plot():
 
     plt.close(fig)  # cerramos la figura para no abrir ventana
 
-def test_fines_calification():
-    mf = MadridFines(TEST_APP_NAME)
+def test_fines_calification(mf):
     df = pd.DataFrame({
         "ANIO": [2024, 2024],
         "MES": [1, 1],
@@ -146,14 +156,13 @@ def test_fines_calification():
     assert resumen.shape[0] == 2
     assert "MULTAS" in resumen.columns
 
-def test_fines_hour_grouping_logic():
+def test_fines_hour_grouping_logic(mf):
     data = pd.DataFrame({
         "ANIO": [2024, 2024, 2024, 2024],
         "MES": [5, 5, 6, 6],
         "HORA": ["8", "9", "8", "9"],
     })
 
-    mf = MadridFines(TEST_APP_NAME)
     mf._MadridFines__data = data  # asignamos directamente el DataFrame
 
     fig = mf.fines_hour("Test gráfico")
@@ -170,8 +179,7 @@ def test_fines_hour_grouping_logic():
 
     plt.close(fig)
 
-def test_total_payment():
-    mf = MadridFines(TEST_APP_NAME)
+def test_total_payment(mf):
     df = pd.DataFrame({
         "DENUNCIANTE": ["X", "X", "Y"],
         "IMP_BOL": [100, 50, 200]

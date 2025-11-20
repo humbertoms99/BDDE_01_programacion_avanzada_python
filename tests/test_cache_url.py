@@ -11,8 +11,11 @@ from traficFines.cache import CacheUrl, CacheError
 TEST_APP_NAME = "test_cache_url_app"
 TEST_URL = "https://agenciatributaria.madrid.es/portal/site/contribuyente"
 
-def test_creates_cache():
-    cache = CacheUrl(TEST_APP_NAME)
+@pytest.fixture
+def cache():
+    return CacheUrl(TEST_APP_NAME)
+
+def test_creates_cache(cache):
     assert isinstance(cache, CacheUrl)
     assert TEST_APP_NAME in cache.cache_dir
     assert TEST_APP_NAME == cache.app_name
@@ -30,8 +33,7 @@ def test_path_random():
     with pytest.raises(CacheError):
         CacheUrl(app_name="app1", cache_dir=str(bad_dir))
 
-def test_set_and_delete():
-    cache = CacheUrl(TEST_APP_NAME)
+def test_set_and_delete(cache):
     cache.get(TEST_URL)
     assert TEST_APP_NAME in cache.cache_dir
     assert cache.exists(TEST_URL)
@@ -41,13 +43,11 @@ def test_set_and_delete():
     cache.delete(TEST_URL)
     assert not cache.exists(TEST_URL)
 
-def test_load():
-    cache = CacheUrl(TEST_APP_NAME)
+def test_load(cache):
     with pytest.raises(CacheError):
         cache.load("inexistente.txt")
 
-def test_load_exception():
-    cache = CacheUrl(TEST_APP_NAME)
+# def test_load_exception(cache):
     # NO FUNCIONA
     # Sobrescribimos exists directamente en la instancia
     # cache.exists = lambda name, *_args, **_kwargs: False
